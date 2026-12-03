@@ -3,9 +3,9 @@
 A desktop app for printing your own trading cards at home: real-size cards (63 × 88 mm), laid out on
 photo paper with the backs lined up for two-sided printing.
 
-![PokéPrint: picking cards, laying out sheets, the 3D deck with a holo film, and switching backdrops](docs/demo.webp)
+![PokéPrint tour: petting and switching the mascot, importing cards, laying out sheets, printer settings, a two-sided print run, the 3D deck with holo films, and themes](docs/demo.webp)
 
-[Watch the demo as a video](docs/demo.mp4)
+The tour above plays at 1.5× speed. [Watch it at normal speed with full quality (MP4)](docs/demo.mp4).
 
 ## What it does
 
@@ -16,13 +16,17 @@ photo paper with the backs lined up for two-sided printing.
   paper, with a live preview of every sheet, front and back.
 - **Two-sided printing.** Print the fronts, flip the stack as shown, then print the backs, lined up
   with the fronts. An alignment test sheet helps you dial in your printer.
-- **Printer status.** Ink levels, the job queue and paper profiles, read straight from macOS's print
-  system.
+- **Live print progress.** Each sheet is shown going through the printer, with a step-by-step guide
+  for turning the stack over between the fronts and the backs.
+- **Printer settings and status.** Paper type, quality, tray and paper profiles; ink levels and the
+  job queue, read straight from macOS's print system.
+- **Usage stats.** Sheets and cards printed, printing time, and estimated ink used.
 - **3D deck.** Flip through your cards in 3D, tilt them with the cursor, and preview finishes:
   gloss, or the clear holo overlay films (Rainbow, Dot, Star, Gem) you can laminate over a print.
 - **Sky look.** Glass panels over a painting, in light and dark mode. Pick a built-in painting, a
   plain gradient, or add your own images; they're kept in your cards folder under `Backdrops/`.
-- **A mascot** that keeps you company, reacts to what's happening, and smiles when you pet it.
+- **A mascot** that keeps you company and reacts to what's happening. Pet it and it smiles; click it
+  to switch to another Pokémon.
 
 ## Mac app
 
