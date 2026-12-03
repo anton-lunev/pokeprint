@@ -28,7 +28,23 @@ The tour above plays at 1.5× speed. [Watch it at normal speed with full quality
 - **A mascot** that keeps you company and reacts to what's happening. Pet it and it smiles; click it
   to switch to another Pokémon.
 
-## Mac app
+## Download
+
+Get the latest Mac app from [Releases](https://github.com/anton-lunev/pokeprint/releases/latest):
+`PokePrint-<version>-arm64.dmg` for Apple Silicon, `PokePrint-<version>-x64.dmg` for Intel Macs.
+Open the DMG and drag PokePrint to Applications.
+
+The app isn't signed with an Apple Developer ID, so macOS blocks it the first time. Open it once,
+then go to System Settings → Privacy & Security and click **Open Anyway**. Or, in Terminal:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/PokePrint.app
+```
+
+The downloaded app keeps its cards in `~/Documents/PokéPrint/Cards` (change it under File → Choose
+Cards Folder…).
+
+## Building the Mac app
 
 ```bash
 npm install
@@ -70,8 +86,26 @@ npm run lint          # oxlint
 npm run format:check  # oxfmt
 ```
 
+CI runs the type check, lint, format check and tests on every push and pull request.
+
+### Releasing
+
+Push a version tag. The release workflow checks the code, builds DMGs and ZIPs for Apple Silicon
+and Intel, and publishes them as a GitHub release with generated notes:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+The tag sets the app's version, so `package.json` doesn't need bumping first.
+
 ## Disclaimer
 
 An unofficial fan project for printing cards for personal use. Pokémon and all related names are
 trademarks of Nintendo, Creatures Inc. and GAME FREAK inc. This project is not affiliated with or
 endorsed by them.
+
+## License
+
+[MIT](LICENSE)

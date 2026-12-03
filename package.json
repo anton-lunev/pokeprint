@@ -3,7 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "description": "Print real-size Pokémon cards on photo paper",
+  "license": "MIT",
   "author": "PokéPrint",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/anton-lunev/pokeprint.git"
+  },
   "type": "module",
   "main": "dist-electron/main.cjs",
   "scripts": {
@@ -90,7 +95,8 @@
           "_printer._tcp",
           "_pdl-datastream._tcp"
         ]
-      }
+      },
+      "artifactName": "${productName}-${version}-${arch}.${ext}"
     }
   }
 }

@@ -10,7 +10,9 @@ for (const name of ['main', 'preload']) {
   await build({
     configFile: false,
     logLevel: 'warn',
-    define: { __DEFAULT_CARDS_DIR__: JSON.stringify(path.resolve('Cards')) },
+    // A local build defaults to this project's Cards/ folder; a release build (POKEPRINT_RELEASE=1)
+    // to ~/Documents/PokéPrint/Cards, chosen at runtime in electron/main.ts.
+    define: { __DEFAULT_CARDS_DIR__: JSON.stringify(process.env.POKEPRINT_RELEASE ? '' : path.resolve('Cards')) },
     // Bundle every dependency: the packaged app ships only dist/ and dist-electron/, no node_modules.
     ssr: { target: 'node', noExternal: true },
     build: {
