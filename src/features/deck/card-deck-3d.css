@@ -1,0 +1,646 @@
+/*
+ * CardDeck3D — GPU-accelerated CSS 3D card deck.
+ *
+ * Layer stack (outer → inner):
+ *   .cd3d-stage   perspective + preserve-3d context
+ *   .cd3d-slot    deck pose (translate3d / rotate / scale) — animated with WAAPI
+ *   .cd3d-tilt    pointer-tracked rotateX/rotateY + shine custom props
+ *   .cd3d-lift    flip lift (WAAPI)
+ *   .cd3d-card    180° flip (preserve-3d)
+ *   .cd3d-face    front / back (backface-visibility: hidden)
+ */
+
+/* Registered so they interpolate smoothly when the card springs back to rest. */
+@property --mx {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 50%;
+}
+@property --my {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 50%;
+}
+@property --rx {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+@property --ry {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+@property --angle {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 125deg;
+}
+@property --hyp {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+@property --shine-opacity {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0.32;
+}
+@property --dim {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+.cd3d {
+  --cd3d-radius: 4.76% / 3.41%;
+  --cd3d-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --cd3d-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-width: 0;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ───────────────────────────── Stage ───────────────────────────── */
+
+.cd3d-viewport {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  /* Room for the fanned cards peeking up and to the right. */
+  padding: 40px 56px 22px 28px;
+  touch-action: pan-y;
+}
+
+.cd3d-stage {
+  position: relative;
+  width: min(300px, 100%);
+  aspect-ratio: 63 / 88;
+  perspective: 1200px;
+  perspective-origin: 50% 40%;
+  transform-style: preserve-3d;
+  outline: none;
+}
+
+/* Soft contact shadow beneath the deck. */
+.cd3d-stage::before {
+  content: '';
+  position: absolute;
+  left: 8%;
+  right: -4%;
+  bottom: -5%;
+  height: 9%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.28), rgb(0 0 0 / 0));
+  filter: blur(6px);
+  transform: translateZ(-200px) scale(1.18);
+  pointer-events: none;
+}
+
+.cd3d-slot {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform-origin: 50% 60%;
+  will-change: transform;
+  /* As long as a move of the deck, and on its easing (TURN_MS and EASE_TURN in CardDeck3D.tsx). */
+  transition: --dim 500ms cubic-bezier(0.3, 0.3, 0.15, 1);
+  pointer-events: none;
+}
+.cd3d-slot[data-depth='0'],
+.cd3d-slot[data-depth='1'] {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.cd3d-slot[data-depth='0']:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+  border-radius: 12px;
+}
+.cd3d-ghost {
+  pointer-events: none !important;
+}
+
+.cd3d-tilt {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rx)) rotateY(var(--ry));
+  transition:
+    transform 760ms var(--cd3d-spring),
+    --mx 640ms var(--cd3d-smooth),
+    --my 640ms var(--cd3d-smooth),
+    --angle 640ms var(--cd3d-smooth),
+    --hyp 640ms var(--cd3d-smooth),
+    --shine-opacity 520ms ease;
+}
+.cd3d-tilt.is-tilting {
+  transition:
+    transform 110ms ease-out,
+    --mx 90ms linear,
+    --my 90ms linear,
+    --angle 90ms linear,
+    --hyp 90ms linear,
+    --shine-opacity 220ms ease;
+}
+/* A tilted card that is being moved away levels out calmly, without the springy bounce. */
+.cd3d-tilt.is-settling {
+  transition:
+    transform 420ms var(--cd3d-smooth),
+    --mx 420ms var(--cd3d-smooth),
+    --my 420ms var(--cd3d-smooth),
+    --angle 420ms var(--cd3d-smooth),
+    --hyp 420ms var(--cd3d-smooth),
+    --shine-opacity 420ms ease;
+}
+/* Peeking card nudges up when hovered to invite a click. */
+.cd3d-slot[data-depth='1']:hover > .cd3d-tilt {
+  transform: translate3d(7px, -7px, 0);
+  transition: transform 260ms var(--cd3d-smooth);
+}
+
+.cd3d-lift {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+.cd3d-card {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transition: transform 720ms var(--cd3d-smooth);
+}
+.cd3d-card[data-flipped='true'] {
+  transform: rotateY(180deg);
+}
+
+/* ───────────────────────────── Faces ───────────────────────────── */
+
+.cd3d-face {
+  --shine-k: 1;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--cd3d-radius);
+  background: #12151c;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  isolation: isolate;
+  box-shadow:
+    0 1px 1px rgb(0 0 0 / 0.12),
+    0 10px 24px -8px rgb(0 0 0 / 0.38),
+    0 24px 48px -24px rgb(0 0 0 / 0.35);
+}
+.cd3d-face--back {
+  --shine-k: 0.45;
+  transform: rotateY(180deg);
+}
+
+/* Glossy photo-paper edge: hairline rim light + inner bevel. */
+.cd3d-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.22),
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    inset 0 -1px 0 rgb(0 0 0 / 0.18);
+}
+
+.cd3d-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.cd3d-art-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+/* Landscape art rotated 90° into the portrait card. Box is (card H × card W). */
+.cd3d-art-img.is-rotated {
+  inset: auto;
+  left: 50%;
+  top: 50%;
+  width: calc(100% * 88 / 63);
+  height: calc(100% * 63 / 88);
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+/* Refined fallback back when no Back.png exists. */
+.cd3d-fallback-back {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 80% at 50% 38%, #1f3f86 0%, #132a5e 42%, #0a1736 78%, #070f26 100%);
+}
+.cd3d-fallback-back::before {
+  content: '';
+  position: absolute;
+  inset: 3.2% 4.5%;
+  border-radius: 3.6% / 2.6%;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  box-shadow: inset 0 0 0 3px rgb(255 255 255 / 0.03);
+}
+.cd3d-fallback-emblem {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid rgb(255 255 255 / 0.26);
+  background:
+    radial-gradient(circle, rgb(255 255 255 / 0.14) 0 13%, transparent 14%),
+    linear-gradient(
+      transparent calc(50% - 1.5px),
+      rgb(255 255 255 / 0.26) calc(50% - 1.5px) calc(50% + 1.5px),
+      transparent calc(50% + 1.5px)
+    ),
+    radial-gradient(circle at 50% 30%, rgb(255 213 79 / 0.16), transparent 70%);
+  box-shadow:
+    0 0 0 6px rgb(255 255 255 / 0.035),
+    0 0 40px rgb(80 140 255 / 0.25);
+}
+.cd3d-fallback-emblem::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid rgb(255 255 255 / 0.3);
+  background: #0f2350;
+}
+.cd3d-fallback-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 9%;
+  text-align: center;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: rgb(255 255 255 / 0.32);
+}
+
+/* ───────────────────────────── Shine ───────────────────────────── */
+
+.cd3d-shine {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* Prismatic holo rainbow — color-dodge, kept low so art stays crisp. */
+.cd3d-holo {
+  z-index: 2;
+  background-image: repeating-linear-gradient(
+    var(--angle),
+    hsl(2 100% 70%) 0%,
+    hsl(48 100% 66%) 5%,
+    hsl(96 90% 64%) 10%,
+    hsl(176 95% 70%) 15%,
+    hsl(226 100% 72%) 20%,
+    hsl(286 95% 72%) 25%,
+    hsl(2 100% 70%) 30%
+  );
+  background-size: 260% 260%;
+  background-position: var(--mx) var(--my);
+  mix-blend-mode: color-dodge;
+  filter: brightness(0.62) contrast(1.35) saturate(1.15);
+  opacity: calc(var(--shine-opacity) * 0.26 * var(--shine-k) * (0.55 + var(--hyp) * 0.6));
+  -webkit-mask-image: radial-gradient(
+    farthest-corner circle at var(--mx) var(--my),
+    #000 0%,
+    rgb(0 0 0 / 0.55) 45%,
+    rgb(0 0 0 / 0.2) 100%
+  );
+  mask-image: radial-gradient(
+    farthest-corner circle at var(--mx) var(--my),
+    #000 0%,
+    rgb(0 0 0 / 0.55) 45%,
+    rgb(0 0 0 / 0.2) 100%
+  );
+}
+
+/* Diagonal specular foil band that sweeps across as the card tilts. */
+.cd3d-foil {
+  z-index: 3;
+  background-image: linear-gradient(
+    115deg,
+    rgb(255 255 255 / 0) 34%,
+    rgb(255 255 255 / 0.08) 42%,
+    rgb(255 255 255 / 0.5) 49%,
+    rgb(255 255 255 / 0.08) 56%,
+    rgb(255 255 255 / 0) 64%
+  );
+  background-size: 280% 280%;
+  background-position: calc(100% - var(--mx)) calc(100% - var(--my));
+  mix-blend-mode: overlay;
+  opacity: calc(var(--shine-opacity) * 0.75 * var(--shine-k));
+}
+
+/* Crisp glossy glare following the cursor. */
+.cd3d-glare {
+  z-index: 4;
+  background-image: radial-gradient(
+    farthest-corner circle at var(--mx) var(--my),
+    rgb(255 255 255 / 0.75) 0%,
+    rgb(255 255 255 / 0.28) 16%,
+    rgb(255 255 255 / 0.06) 38%,
+    rgb(0 0 0 / 0.12) 100%
+  );
+  mix-blend-mode: overlay;
+  opacity: calc(var(--shine-opacity) * 0.9 * var(--shine-k));
+}
+
+.cd3d[data-shine='off'] .cd3d-shine {
+  display: none;
+}
+/* A film has a holo of its own: the stock sheen under it would only muddy that. */
+.cd3d:not([data-finish='gloss']) .cd3d-holo {
+  display: none;
+}
+
+/* ───────────────────────────── Holo films ───────────────────────────── */
+
+/*
+ * Clear holographic laminate over the card's front, edge to edge. The film is see-through: only
+ * its sparkles (or, on the rainbow film, the band of light crossing it) put anything over the art.
+ *
+ * A patterned film is drawn once into mask textures (filmTextures.ts hands them over as --film-*):
+ * the whole pattern at rest, and one mask per facet group. Behind each facet's mask lies a band of
+ * spectrum with dark between its repeats; tilting slides the bands, each group's along its own
+ * line, so sparkles run through the colours and wink out in turn, as diffraction foil does.
+ *
+ *   --film-period    one band and the dark after it, as a share of the gradient's length
+ *   --film-lit       how much of that the band takes: the rest is the sparkle switched off
+ *   --film-strength  how much the film shows at all. Real laminate is subtle: faint at rest,
+ *                    lighting up only where the card catches the light. Its colours are added as
+ *                    light (screen), so they never darken the art and fade out over bright parts.
+ */
+.cd3d-film {
+  --film-period: 26%;
+  --film-lit: 0.8;
+  --film-strength: 0.55;
+  --film-none: linear-gradient(transparent, transparent);
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+.cd3d-film > * {
+  position: absolute;
+  inset: 0;
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+}
+
+/* Every sparkle, lit or not, as the pale frosted mark it leaves in the film. */
+.cd3d-film-rest {
+  background: rgb(255 255 255 / 0.08);
+  -webkit-mask-image: var(--film-base, var(--film-none));
+  mask-image: var(--film-base, var(--film-none));
+}
+
+.cd3d-film-facet {
+  --p: calc(var(--film-period) * var(--film-lit));
+  background-image: repeating-linear-gradient(
+    var(--film-turn),
+    hsl(286 100% 70% / 0) 0%,
+    hsl(286 100% 72%) calc(var(--p) * 0.1),
+    hsl(226 100% 70%) calc(var(--p) * 0.24),
+    hsl(186 100% 66%) calc(var(--p) * 0.38),
+    hsl(128 100% 68%) calc(var(--p) * 0.52),
+    hsl(54 100% 68%) calc(var(--p) * 0.66),
+    hsl(24 100% 66%) calc(var(--p) * 0.78),
+    hsl(338 100% 68%) calc(var(--p) * 0.9),
+    hsl(338 100% 66% / 0) var(--p),
+    hsl(286 100% 70% / 0) var(--film-period)
+  );
+  background-size: 300% 300%;
+  mix-blend-mode: screen;
+  /* Faint at rest, brightest when the card is turned in the light. */
+  opacity: calc(var(--film-strength) * (0.35 + var(--shine-opacity) * 0.65));
+}
+.cd3d-film-facet[data-facet='0'] {
+  --film-turn: 24deg;
+  background-position: calc(var(--mx) * 0.42 + 8%) calc(var(--my) * 0.36 + 22%);
+  -webkit-mask-image: var(--film-0, var(--film-none));
+  mask-image: var(--film-0, var(--film-none));
+}
+.cd3d-film-facet[data-facet='1'] {
+  --film-turn: 78deg;
+  background-position: calc((100% - var(--mx)) * 0.4 + 31%) calc(var(--my) * 0.3 + 44%);
+  -webkit-mask-image: var(--film-1, var(--film-none));
+  mask-image: var(--film-1, var(--film-none));
+}
+.cd3d-film-facet[data-facet='2'] {
+  --film-turn: 132deg;
+  background-position: calc(var(--my) * 0.38 + 27%) calc(var(--mx) * 0.4 + 3%);
+  -webkit-mask-image: var(--film-2, var(--film-none));
+  mask-image: var(--film-2, var(--film-none));
+}
+.cd3d-film-facet[data-facet='3'] {
+  --film-turn: 168deg;
+  background-position: calc((100% - var(--my)) * 0.3 + var(--mx) * 0.22 + 13%) calc((100% - var(--mx)) * 0.42 + 37%);
+  -webkit-mask-image: var(--film-3, var(--film-none));
+  mask-image: var(--film-3, var(--film-none));
+}
+
+/* Glitter is fine-grained: neighbouring specks differ, and a small turn sets them off. */
+.cd3d[data-finish='dot'] .cd3d-film {
+  --film-period: 11%;
+  --film-lit: 0.7;
+}
+.cd3d[data-finish='dot'] .cd3d-film-rest {
+  background: rgb(255 255 255 / 0.07);
+}
+/* Shards are big flat mirrors: each holds one colour, and more of them are dark at any one angle. */
+.cd3d[data-finish='gem'] .cd3d-film {
+  --film-period: 24%;
+  --film-lit: 0.66;
+}
+.cd3d[data-finish='gem'] .cd3d-film-rest {
+  background: rgb(255 255 255 / 0.08);
+}
+
+/*
+ * The rainbow film has no pattern: one broad band of spectrum lies across the card where it
+ * catches the light, and sweeps over it with the tilt. A much fainter wash keeps the rest iridescent.
+ */
+.cd3d-film-sheen {
+  background-image:
+    linear-gradient(
+      var(--angle),
+      hsl(286 100% 70% / 0) 39%,
+      hsl(286 100% 70% / 0.34) 42.5%,
+      hsl(226 100% 66% / 0.44) 45%,
+      hsl(186 100% 58% / 0.48) 47.5%,
+      hsl(128 95% 58% / 0.48) 50%,
+      hsl(54 100% 58% / 0.52) 52.5%,
+      hsl(24 100% 60% / 0.48) 55%,
+      hsl(338 100% 64% / 0.34) 57.5%,
+      hsl(338 100% 64% / 0) 61%
+    ),
+    linear-gradient(
+      calc(var(--angle) + 180deg),
+      hsl(196 100% 70% / 0.1) 20%,
+      hsl(286 100% 76% / 0.14) 40%,
+      hsl(160 100% 70% / 0.1) 60%,
+      hsl(40 100% 70% / 0.14) 80%
+    );
+  background-size:
+    300% 300%,
+    200% 200%;
+  background-position:
+    calc((100% - var(--mx)) * 0.7 + 15%) calc((100% - var(--my)) * 0.7 + 15%),
+    var(--mx) var(--my);
+  mix-blend-mode: screen;
+  opacity: calc(var(--film-strength) * (0.3 + var(--shine-opacity) * 0.7));
+}
+
+/* Depth dimming for cards further back in the stack. */
+.cd3d-dim {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border-radius: inherit;
+  background: #06080e;
+  opacity: var(--dim);
+  pointer-events: none;
+}
+
+/* ─────────────────────────── Empty state ─────────────────────────── */
+
+.cd3d-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--cd3d-radius);
+  border: 1.5px dashed var(--border, rgb(0 0 0 / 0.15));
+  color: var(--muted-foreground, #9e9e9e);
+  font-size: 12px;
+  text-align: center;
+  padding: 16px;
+}
+
+/* ───────────────────────────── Controls ───────────────────────────── */
+
+.cd3d-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cd3d-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--card, #fff);
+}
+.cd3d-counter {
+  min-width: 48px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground, #292929);
+}
+.cd3d-counter-total {
+  color: var(--muted-foreground, #9e9e9e);
+}
+/* ───────────────────────────── Filmstrip ───────────────────────────── */
+
+.cd3d-strip {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 4px 4px 6px;
+  scrollbar-width: thin;
+  scroll-padding-inline: 12px;
+}
+.cd3d-thumb {
+  position: relative;
+  flex: 0 0 auto;
+  width: 34px;
+  aspect-ratio: 63 / 88;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--cd3d-radius);
+  border: none;
+  background: #12151c;
+  cursor: pointer;
+  opacity: 0.62;
+  box-shadow: 0 0 0 1px var(--border, rgb(0 0 0 / 0.1));
+  transition:
+    opacity 160ms ease,
+    transform 220ms var(--cd3d-smooth),
+    box-shadow 160ms ease;
+}
+.cd3d-thumb:hover {
+  opacity: 1;
+  transform: translateY(-2px);
+}
+.cd3d-thumb:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--background, #fff),
+    0 0 0 4px var(--ring, #999);
+}
+.cd3d-thumb[data-active='true'] {
+  opacity: 1;
+  box-shadow:
+    0 0 0 1.5px var(--background, #fff),
+    0 0 0 3px var(--primary, #f5c518);
+}
+
+/* ─────────────────────────── Reduced motion ─────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .cd3d-tilt,
+  .cd3d-tilt.is-tilting,
+  .cd3d-tilt.is-settling,
+  .cd3d-card,
+  .cd3d-slot,
+  .cd3d-thumb,
+  .cd3d-slot[data-depth='1']:hover > .cd3d-tilt {
+    transition-duration: 1ms !important;
+  }
+  .cd3d-slot[data-depth='1']:hover > .cd3d-tilt,
+  .cd3d-thumb:hover {
+    transform: none;
+  }
+  /* Nothing tilts, so the film shows as if turned halfway to the light. */
+  .cd3d-film-facet,
+  .cd3d-film-sheen {
+    opacity: calc(var(--film-strength) * 0.7);
+  }
+}

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <script>
+      // Apply the saved theme before first paint so there is no flash.
+      try {
+        const t = localStorage.getItem('pokeprint.theme') || 'system';
+        const dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.classList.toggle('dark', dark);
+        // The plain backdrop is a colour of the page itself; a painting comes with the app.
+        const backdrop = JSON.parse(localStorage.getItem('pokeprint.backdrop') || 'null');
+        if (backdrop?.[dark ? 'dark' : 'light'] === 'none') document.documentElement.dataset.backdrop = 'none';
+      } catch {}
+    </script>
+  </head>
+  <body class="antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

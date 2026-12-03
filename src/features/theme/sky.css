@@ -1,0 +1,1032 @@
+/*
+ * Sky, the app's look: small pieces of glass floating over a painting (or over a plain colour).
+ *
+ * The colour tokens for light and dark mode are here, and every rule that shapes the glass.
+ * The painting is drawn by <SkyBackdrop>; <html data-backdrop="…"> (set in theme.ts) says which
+ * one, so the glass can be tuned for it; "none" is the plain backdrop. The surfaces:
+ *   frost  the two side panels and the title bar's controls: heavy blur and a strong tint, for
+ *          dense text
+ *   chip   labels, buttons and cards that sit straight on the painting: a lighter blur
+ *   solid  menus, dialogs, toasts and sliding panels: nearly opaque, they sit over the app itself
+ * The canvas itself is open: the paper sheets lie directly on the painting, and scroll under the
+ * title bar's controls to the window's edges.
+ * Rules are unlayered on purpose: they win over Tailwind's utilities whatever their order.
+ */
+
+/* ───────────────────────────── Tokens: light ───────────────────────────── */
+
+:root {
+  /* Edge to edge by default; wide windows float the panels (see "Shell"). */
+  --shell-gap: 0px;
+  --shell-radius: 0px;
+
+  /*
+   * The glass, one material for every surface that floats: the side panels, the title bar's
+   * controls, menus, dialogs, toasts and sliding panels. Its colour is final: the tint at
+   * --frost-alpha over the blurred painting, with no filter that darkens or brightens it on top.
+   * A menu is the same glass as the panel it opens over.
+   */
+  --glass-tint: 255 255 255;
+  --frost-alpha: 0.78;
+  --frost-filter: blur(40px) saturate(1.4);
+  --glass-frost: rgb(var(--glass-tint) / var(--frost-alpha));
+  --glass-chip: rgb(255 255 255 / 0.72);
+  --chip-filter: blur(14px) saturate(1.4);
+  /* No outlines in this style: glass is told apart by its tint and its shadow (see "Edges"). */
+  --glass-edge: transparent;
+  --glass-shadow: 0 1px 2px rgb(14 38 88 / 0.06), 0 16px 40px -18px rgb(14 38 88 / 0.38);
+  --chip-shadow: 0 1px 2px rgb(14 38 88 / 0.1), 0 8px 18px -10px rgb(14 38 88 / 0.4);
+  /* The fill of a control inside a panel: a button, a field, a picker. */
+  --control: rgb(19 44 92 / 0.07);
+  --paper-shadow: 0 0 0 1px rgb(14 38 88 / 0.1), 0 2px 6px rgb(14 38 88 / 0.14), 0 22px 44px -18px rgb(14 38 88 / 0.55);
+  /* Behind a painting while it loads. */
+  --sky-fallback: #63b7d6;
+  /*
+   * The plain backdrop, for those who want no painting: a quiet neutral gradient, top to bottom,
+   * with no colour cast. Both are always defined: the picker shows each mode's swatch.
+   */
+  --plain-light: linear-gradient(to bottom, #fafafa, #e6e6ea);
+  --plain-dark: linear-gradient(to bottom, #1e1e23, #0b0b0d);
+
+  --radius: 8px;
+  --ink-black: #1c2740;
+  --background: #edf3fb;
+  --foreground: #13203a;
+  --card: rgb(255 255 255 / 0.58);
+  --card-foreground: #13203a;
+  --popover: var(--glass-frost);
+  --popover-foreground: #13203a;
+  --primary: oklch(0.86 0.175 91);
+  --primary-foreground: #1f1b10;
+  --secondary: #f1f6fc;
+  --secondary-foreground: #13203a;
+  --muted: rgb(19 44 92 / 0.075);
+  --muted-foreground: #36425a;
+  --accent: rgb(19 44 92 / 0.085);
+  --accent-foreground: #13203a;
+  --destructive: #c2211f;
+  --border: rgb(19 44 92 / 0.13);
+  --input: rgb(19 44 92 / 0.2);
+  --ring: oklch(0.75 0.16 86);
+  --chart-1: #292929;
+  --chart-2: #5d5d5d;
+  /* The bars floating over a panel's scrolled content tint with this, on top of the panel's own glass. */
+  --sidebar: rgb(var(--glass-tint) / 0.5);
+}
+
+/* ───────────────────────────── Tokens: dark ────────────────────────────── */
+
+:root.dark {
+  /* A near-black, so the glass reads as dark glass over any painting, warm or cool. */
+  --glass-tint: 18 19 26;
+  --frost-alpha: 0.82;
+  --frost-filter: blur(36px) saturate(1.3);
+  --glass-chip: rgb(var(--glass-tint) / 0.76);
+  --chip-filter: blur(14px) saturate(1.3);
+  --glass-shadow: 0 1px 2px rgb(2 4 24 / 0.3), 0 18px 44px -18px rgb(2 4 24 / 0.75);
+  --chip-shadow: 0 1px 2px rgb(0 0 16 / 0.25), 0 10px 20px -10px rgb(0 0 16 / 0.6);
+  --control: rgb(255 255 255 / 0.09);
+  --paper-shadow: 0 0 0 1px rgb(255 255 255 / 0.16), 0 24px 48px -18px rgb(0 0 16 / 0.9);
+  --sky-fallback: #1d2c78;
+
+  --ink-black: #7c82a3;
+  --background: #0e1230;
+  --foreground: #f2f3fb;
+  --card: rgb(255 255 255 / 0.07);
+  --card-foreground: #f2f3fb;
+  --popover-foreground: #f2f3fb;
+  --primary: oklch(0.85 0.17 91);
+  --primary-foreground: #1c1910;
+  --secondary: #272c5c;
+  --secondary-foreground: #f2f3fb;
+  --muted: rgb(255 255 255 / 0.08);
+  --muted-foreground: #bcc2da;
+  --accent: rgb(255 255 255 / 0.1);
+  --accent-foreground: #f2f3fb;
+  --destructive: #ff8f8f;
+  --border: rgb(255 255 255 / 0.11);
+  --input: rgb(255 255 255 / 0.16);
+  --ring: oklch(0.85 0.17 91);
+  --chart-1: #f4f4f5;
+  --chart-2: #a1a1aa;
+}
+
+/* ─────────────────────────────── Backdrop ──────────────────────────────── */
+
+body {
+  background-color: var(--sky-fallback);
+}
+/* No painting: the plain backdrop, one gradient over the whole window however far it scrolls. */
+:root[data-backdrop='none'] body {
+  min-height: 100vh;
+  background: var(--plain-light) fixed;
+}
+:root.dark[data-backdrop='none'] body {
+  background: var(--plain-dark) fixed;
+}
+
+.sky-backdrop {
+  position: fixed;
+  inset: 0;
+  /* Under the app, over the page's own background. */
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sky-layer {
+  position: absolute;
+  inset: 0;
+}
+.sky-layer[data-loading] {
+  opacity: 0;
+}
+.sky-layer > :is(img, video) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--sky-position, 50% 50%);
+}
+
+/*
+ * Framing. The subject goes behind the canvas, the clearest glass, and away from the side
+ * panels' text. Wide windows first; phones (a tall, narrow slice of the picture) below.
+ */
+.sky-layer[data-backdrop='meadow'] {
+  --sky-position: 0% 45%;
+}
+.sky-layer[data-backdrop='valley'] {
+  --sky-position: 0% 60%;
+}
+.sky-layer[data-backdrop='starters'] {
+  --sky-position: 40% 50%;
+}
+.sky-layer[data-backdrop='neon'] {
+  --sky-position: 35% 50%;
+}
+.sky-layer[data-backdrop='canyon'] {
+  --sky-position: 100% 50%;
+}
+.sky-layer[data-backdrop='forest'] {
+  --sky-position: 30% 40%;
+}
+@media (max-width: 767.98px) {
+  .sky-layer[data-backdrop='meadow'] {
+    --sky-position: 40% 50%;
+  }
+  .sky-layer[data-backdrop='valley'] {
+    --sky-position: 36% 50%;
+  }
+  .sky-layer[data-backdrop='starters'] {
+    --sky-position: 42% 50%;
+  }
+  .sky-layer[data-backdrop='neon'] {
+    --sky-position: 53% 50%;
+  }
+  .sky-layer[data-backdrop='canyon'] {
+    --sky-position: 72% 50%;
+  }
+  .sky-layer[data-backdrop='forest'] {
+    --sky-position: 44% 50%;
+  }
+}
+
+/* ──────────────────────────────── Shell ────────────────────────────────── */
+
+@media (min-width: 768px) {
+  :root {
+    --shell-gap: 12px;
+    --shell-radius: 18px;
+  }
+}
+
+/* Nothing here scrolls as a page, so a flick past the end of a list must not rubber-band the window. */
+:root,
+body {
+  overscroll-behavior: none;
+}
+
+.app-shell {
+  gap: var(--shell-gap);
+  padding: var(--shell-gap);
+  background: transparent;
+}
+
+/* ─────────────────────────────── Panels ────────────────────────────────── */
+/*
+ * The glass is a layer of its own behind a panel's content, not the panel itself: Chromium will
+ * not blur for an element inside another blurred one, and the bars that float over a panel's
+ * scrolled content need their own blur.
+ */
+.app-panel {
+  position: relative;
+  isolation: isolate;
+  border: 0;
+  border-radius: var(--shell-radius);
+  background: none;
+}
+:is(.app-panel, [data-slot='sheet-content'])::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-color: var(--glass-frost);
+  backdrop-filter: var(--frost-filter);
+  pointer-events: none;
+}
+@media (min-width: 768px) {
+  .app-panel {
+    box-shadow: var(--glass-shadow);
+  }
+  /*
+   * Where glass has an edge it is drawn on the frost layer itself, never as a CSS border: a border
+   * sits outside that layer and shows the raw, unblurred painting as a rim. (--glass-edge is
+   * transparent now, see "Edges"; the hook stays in one place.)
+   */
+  :is(.app-panel, [data-slot='sheet-content'])::before {
+    box-shadow: inset 0 0 0 1px var(--glass-edge);
+  }
+}
+
+/* The print panel, docked: a card only as tall as the open tab needs, with the painting open below it. */
+.panel-layout > aside.app-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+  box-shadow: none;
+}
+.panel-layout > aside.app-panel::before {
+  content: none;
+}
+.panel-layout > aside.app-panel > .rail-body {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--shell-radius);
+  box-shadow: var(--glass-shadow);
+}
+.panel-layout > aside.app-panel > .rail-body::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background-color: var(--glass-frost);
+  box-shadow: inset 0 0 0 1px var(--glass-edge);
+  backdrop-filter: var(--frost-filter);
+  pointer-events: none;
+}
+
+/* ────────────────────────────── Title bar ──────────────────────────────── */
+/*
+ * No bar: a row of controls floating on the painting, each with its own small glass. In the centre
+ * the mascot (the app's mark, with no glass at all) and the view switch; on the right the printer
+ * and the theme. The sheets scroll underneath it.
+ */
+:root {
+  /* The room around the title bar's controls where the window's own gaps are missing (phones). */
+  --bar-inset: 0.5rem;
+  /* The title bar: its controls, 2.25rem tall, and that room above and below them. */
+  --bar-height: calc(2.25rem + var(--bar-inset) * 2);
+}
+@media (min-width: 768px) {
+  :root {
+    --bar-inset: 0px;
+  }
+}
+/*
+ * The row is exactly as tall as its controls, so the space above it, below it and at its sides
+ * is one and the same: the window's gap (or --bar-inset on phones).
+ */
+.app-titlebar {
+  display: grid;
+  /* The view switch stays centred until a side needs the room. */
+  grid-template-columns: 1fr auto 1fr;
+  gap: 0.5rem;
+  height: var(--bar-height);
+  padding: var(--bar-inset);
+  border: 0;
+  background: none;
+}
+/* Above the canvas, which runs underneath. */
+:is(.titlebar-start, .titlebar-center, .titlebar-end) {
+  position: relative;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  --pop-gap: 0.5rem;
+  min-width: 0;
+}
+.titlebar-center {
+  grid-column: 2;
+}
+.titlebar-end {
+  grid-column: 3;
+  justify-self: end;
+}
+/*
+ * With the print panel docked (and so room to spare on the right), the centre group sits over the
+ * canvas it switches, not the window's centre, and follows as the panels are resized or hidden.
+ * The canvas's centre is off the window's by half the difference between the side columns
+ * (see `.app-shell` in index.css). When a panel is tucked away or brought back, panelLayout.ts
+ * slides the group to its new place along with everything else.
+ */
+/* (Not yet while that panel is still sliding in: the canvas has not made room for it.) */
+:root:not([data-panel-hold~='right']) .app-shell:has(> main[data-right='open']) .titlebar-center {
+  left: calc((var(--left-col) - var(--right-col)) / 2);
+}
+.titlebar-paper {
+  display: none;
+}
+:is(.titlebar-pill, .titlebar-views) {
+  height: 2.25rem;
+  border: 0;
+  border-radius: 999px;
+  background-color: var(--glass-frost);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-edge),
+    var(--glass-shadow);
+  color: var(--foreground);
+  backdrop-filter: var(--frost-filter);
+}
+.titlebar-pill:is(button):hover {
+  background-color: color-mix(in srgb, var(--glass-frost), var(--foreground) 9%);
+}
+button.titlebar-pill {
+  padding-inline: 0.75rem;
+}
+/* Icon-only controls are circles. */
+button.titlebar-pill.titlebar-icon {
+  width: 2.25rem;
+  padding: 0;
+}
+@media (max-width: 639.98px) {
+  /* The Print button loses its label here. */
+  button.titlebar-pill.titlebar-icon-sm {
+    justify-content: center;
+    width: 2.25rem;
+    padding: 0;
+  }
+}
+/* The printer's status dot rides the top-right corner of the Print button's icon. */
+.titlebar-dot {
+  top: 0.5rem;
+  left: 1.4rem;
+  box-shadow: 0 0 0 2px rgb(var(--glass-tint));
+}
+@media (max-width: 639.98px) {
+  .titlebar-dot {
+    left: calc(50% + 0.1875rem);
+  }
+}
+/*
+ * The mascot's place up here, left of the view switch, and an equal blank on the right so the
+ * switch itself stays in the middle whether the mascot is in or out.
+ */
+:is(.mascot-slot, .mascot-balance) {
+  flex: none;
+  /* A little larger than the controls beside it, without making the row taller. */
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-block: -0.25rem;
+}
+/* Phones have no room for the blank once the print tab joins the switch. */
+@media (max-width: 639.98px) {
+  .titlebar-views:has(> :nth-child(3)) ~ .mascot-balance {
+    display: none;
+  }
+}
+/* The view switch: one segmented pill. */
+.titlebar-views {
+  gap: 0.125rem;
+  --pop-gap: 0.125rem;
+  padding: 0.1875rem;
+}
+.titlebar-views > button {
+  height: 100%;
+  border-radius: 999px;
+  padding-inline: 0.75rem;
+}
+@media (max-width: 639.98px) {
+  .titlebar-views > button {
+    padding-inline: 0.5rem;
+  }
+}
+/* Phones: the view switch keeps only its icons (the names stay for screen readers). */
+@media (max-width: 479.98px) {
+  .titlebar-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .titlebar-views > button {
+    padding-inline: 0.75rem;
+  }
+  /* Electron at its narrowest: the traffic lights need the mascot's room up here. */
+  .desktop :is(.mascot-slot, .sky-mascot[data-spot='bar']) {
+    display: none;
+  }
+}
+/*
+ * Electron: the traffic lights float on the painting, level with the controls (theme.ts places
+ * them), and the left group starts after them. The room is taken inside that group, so the view
+ * switch stays centred on the window.
+ * The lights end 80px from the window's edge (78px on narrow windows); the next control starts 12px on.
+ */
+.desktop .titlebar-start {
+  padding-left: 82px;
+}
+@media (min-width: 768px) {
+  .desktop .titlebar-start {
+    padding-left: 80px;
+  }
+}
+
+/* ─────────────────────────────── Mascot ────────────────────────────────── */
+/*
+ * One mascot for the window (see FloatingMascot.tsx). It is pinned to an empty slot, in the title
+ * bar or in the middle of the empty canvas, and glides between the two when its slot changes:
+ * rising eases out, the sideways drift eases in and out, so the path bends a little.
+ * Without anchor positioning it simply stays up by the view switch.
+ */
+.sky-mascot {
+  position: fixed;
+  top: calc(var(--shell-gap) + var(--bar-inset));
+  left: calc(50% - 8.5rem);
+  z-index: 21;
+  width: 2.75rem;
+  height: 2.75rem;
+  /* It floats bare: a soft shadow lifts it off the painting. */
+  filter: drop-shadow(0 0 0 rgb(255 255 255 / 0)) drop-shadow(0 2px 5px rgb(8 16 44 / 0.3));
+  /* Electron: it lies over the title bar's drag region and must stay clickable. */
+  -webkit-app-region: no-drag;
+}
+@supports (anchor-name: --mascot) {
+  .mascot-slot {
+    anchor-name: --mascot-bar;
+  }
+  .mascot-home {
+    anchor-name: --mascot-home;
+  }
+  .sky-mascot {
+    position-anchor: --mascot-bar;
+    top: anchor(top);
+    left: anchor(left);
+    width: anchor-size(width);
+    height: anchor-size(height);
+    transition:
+      top 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+      left 0.55s cubic-bezier(0.65, 0, 0.35, 1),
+      width 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+      height 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+      filter 0.55s ease;
+  }
+  /* Big, in the middle of a busy painting: a thin light rim, like a sticker's, keeps it apart from it. */
+  /*
+   * It glides only between its two slots. When a side panel changes width (tucked away, brought
+   * back, dragged, or nudged with the arrow keys) it moves with its slot, frame for frame, instead
+   * of chasing it (panelLayout.ts, PanelResizer.tsx).
+   */
+  :root:is([data-panel-motion], .panel-resizing) .sky-mascot {
+    transition: none;
+  }
+  .sky-mascot[data-spot='home'] {
+    position-anchor: --mascot-home;
+    filter: drop-shadow(0 0 1.5px rgb(255 255 255 / 0.95)) drop-shadow(0 8px 16px rgb(8 16 44 / 0.4));
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sky-mascot {
+      transition: none;
+    }
+  }
+}
+@supports not (anchor-name: --mascot) {
+  .mascot-home {
+    display: none;
+  }
+}
+
+/* ─────────────────────────────── Canvas ────────────────────────────────── */
+/*
+ * No panel here: the sheets, the deck and the print bed lie straight on the painting, and the
+ * canvas runs under the title bar to the window's top and bottom edges, so scrolled sheets leave
+ * through the window's edge instead of an invisible line. Whatever carries text gets a small
+ * frosted backing of its own (a chip), so it reads over any part of any painting.
+ */
+.app-canvas {
+  /* What the title bar covers at the top of the canvas. */
+  --canvas-top: calc(var(--bar-height) + var(--shell-gap) * 2);
+  /* The scrolled content and its scrollbar start below the title bar (see floatingBars.ts). */
+  --bar-top: var(--canvas-top);
+  /* Cards and outlined controls in here are chips, not the see-through cards of the side panels. */
+  --card: var(--glass-chip);
+  height: auto;
+  margin-top: calc(var(--canvas-top) * -1);
+  margin-bottom: calc(var(--shell-gap) * -1);
+  overflow: clip;
+  background: none;
+}
+/* Room for the summary line at the foot of the sheets. */
+.canvas-scroll {
+  padding-bottom: 4.5rem;
+}
+/*
+ * Nothing to show yet: no card, just the mascot in the middle of the canvas with a caption and the
+ * buttons under it, each a small piece of glass of its own.
+ */
+.sheets-empty {
+  justify-content: center;
+  /* The canvas is as tall as the window; this is what the title bar and the paddings leave. */
+  min-height: calc(100dvh - var(--canvas-top) - 7rem);
+}
+.mascot-home {
+  width: 6rem;
+  height: 6rem;
+}
+/* The deck's controls and the print view start below the title bar. */
+.canvas-toolbar {
+  margin-top: var(--canvas-top);
+  /* In line with the title bar's controls: at the window's gap, or a little in where there is none. */
+  padding: 0 max(0px, calc(0.5rem - var(--shell-gap)));
+  border: 0;
+  background: none;
+  backdrop-filter: none;
+}
+.canvas-stage {
+  padding-top: calc(var(--canvas-top) - 0.75rem);
+  padding-bottom: var(--shell-gap);
+}
+.app-canvas > [role='alert'] {
+  margin-top: calc(var(--canvas-top) + 1.5rem);
+}
+
+.app-canvas
+  :is(
+    .canvas-chip,
+    .canvas-plate,
+    .canvas-solid,
+    .canvas-pill,
+    .canvas-tray,
+    .bg-card,
+    .cd3d-nav,
+    .group\/button:not(.bg-primary, .bg-secondary)
+  ) {
+  border-color: transparent;
+  /* The tint has to reach the very edge: the blur does, and without it shows as a dull rim. */
+  background-clip: border-box;
+  background-color: var(--glass-chip);
+  box-shadow: var(--chip-shadow);
+  backdrop-filter: var(--chip-filter);
+}
+/*
+ * Filled buttons have no frost behind them, so the default 80% hover would let the painting show
+ * through unblurred: deepen the fill instead.
+ */
+.group\/button.bg-primary:hover {
+  background-color: color-mix(in oklch, var(--primary), var(--foreground) 8%);
+}
+.app-canvas .group\/button:not(.bg-primary, .bg-secondary):hover {
+  background-color: color-mix(in srgb, var(--glass-chip), var(--foreground) 10%);
+}
+/* A button inside a glass piece is part of it, not another piece of glass. */
+.app-canvas
+  :is(.canvas-chip, .canvas-plate, .canvas-pill, .cd3d-nav, .bg-card)
+  .group\/button:not(.bg-primary, .bg-secondary) {
+  background-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.app-canvas
+  :is(.canvas-chip, .canvas-plate, .canvas-pill, .cd3d-nav, .bg-card)
+  .group\/button:not(.bg-primary, .bg-secondary):hover {
+  background-color: var(--accent);
+}
+.canvas-chip {
+  justify-self: center;
+  width: fit-content;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+}
+.canvas-plate {
+  flex: 0 1 auto;
+  margin-right: auto;
+  padding: 0.5rem 1rem;
+  border-radius: 1rem;
+}
+/* Centred plates (the deck's title, the end-of-print summary) stay centred. */
+.canvas-plate.text-center {
+  margin-inline: auto;
+}
+:is(.canvas-pill, .cd3d-nav) {
+  border: 0;
+  border-radius: 999px;
+}
+/* Every control that stands on the painting by itself is one height. */
+.app-canvas
+  :is(
+    .group\/button:not(:is(.canvas-chip, .canvas-plate, .canvas-pill, .cd3d-nav, .bg-card, .sheet-paper) *),
+    div.canvas-pill,
+    .cd3d-nav
+  ) {
+  height: 2rem;
+  font-size: 13px;
+}
+.app-canvas
+  .group\/button:not(
+    :is(.canvas-chip, .canvas-plate, .canvas-pill, .cd3d-nav, .bg-card, .sheet-paper) *,
+    [class*='size-']
+  ) {
+  padding-inline: 0.875rem;
+}
+.canvas-pill > button {
+  border-radius: 999px;
+}
+/* The strip of sheets in the print view: as wide as its sheets, centred. */
+.canvas-tray {
+  align-self: center;
+  max-width: calc(100% - 1.5rem);
+  border: 0;
+  border-radius: var(--shell-radius, 18px);
+}
+@media (max-width: 767.98px) {
+  .canvas-tray {
+    border-radius: 18px;
+    margin-bottom: 0.5rem;
+  }
+}
+
+/* The paper is the hero: crisp white, lifted off the painting. */
+.sheet-paper {
+  box-shadow: var(--paper-shadow);
+}
+/* The printer's bed is a glass tray under the sheet. */
+.print-bed {
+  background: var(--glass-frost);
+  backdrop-filter: var(--frost-filter);
+}
+
+/*
+ * Menus, popups, toasts and the print bed draw their edge with Tailwind's ring or a border colour;
+ * they follow --glass-edge like every other glass surface (so: none, see "Edges").
+ */
+:is(.bg-popover, .print-bed) {
+  --tw-ring-color: var(--glass-edge);
+}
+/* Sonner sets its border colour inline on the toaster; only !important outranks that. */
+[data-sonner-toaster] {
+  --normal-border: var(--glass-edge) !important;
+}
+
+/* ─────────────────────────── Sliding side panels ───────────────────────── */
+
+/*
+ * Electron: sliding panels (and their backdrop) open below the title bar, so the window's
+ * traffic lights stay over the title bar's controls instead of over a panel's own header.
+ */
+.desktop [data-slot='sheet-content'],
+.desktop [data-slot='sheet-overlay'] {
+  top: 3rem;
+  height: auto;
+}
+
+[data-slot='sheet-content'] {
+  background: none;
+}
+[data-slot='sheet-content']::before {
+  background-color: var(--glass-frost);
+  backdrop-filter: var(--frost-filter);
+}
+/* The sliding panel is the glass; the panel inside it is just its content. */
+[data-slot='sheet-content'] .app-panel {
+  border-radius: inherit;
+  box-shadow: none;
+}
+[data-slot='sheet-content'] .app-panel::before {
+  content: none;
+}
+[data-slot='sheet-overlay'] {
+  background-color: rgb(8 16 44 / 0.22);
+}
+@media (min-width: 768px) {
+  [data-slot='sheet-content']:is([data-side='left'], [data-side='right']) {
+    top: var(--shell-gap);
+    bottom: var(--shell-gap);
+    height: auto;
+    border: 0;
+    border-radius: var(--shell-radius);
+    box-shadow: var(--glass-shadow);
+  }
+  [data-slot='sheet-content'][data-side='left'] {
+    left: var(--shell-gap);
+  }
+  [data-slot='sheet-content'][data-side='right'] {
+    right: var(--shell-gap);
+  }
+  /* Electron: below the title capsules, where the traffic lights are. */
+  .desktop [data-slot='sheet-content']:is([data-side='left'], [data-side='right']) {
+    top: calc(var(--bar-height) + var(--shell-gap) * 2);
+  }
+  .desktop [data-slot='sheet-overlay'] {
+    top: 0;
+  }
+}
+
+/* ─────────────────────── Menus, dialogs and toasts ─────────────────────── */
+
+/*
+ * Menus and popups: one spacing system, all of it from four tokens.
+ *
+ *   --menu-row    a row is a control, so it is a capsule the height of every trigger
+ *   --menu-pad    the popup's padding: the gap between its edge and a row
+ *   --menu-inset  how far a row's text sits inside the row, like a trigger's (see "Shapes")
+ *   --menu-gap    the space between things that belong together: tile to tile, a label to its tiles
+ *
+ * Everything else follows. There are two edges: rows sit on the padding edge (--menu-pad in), and
+ * everything that is not a row (row text, section labels, the backdrop picker's tiles) sits on
+ * the content edge (--menu-edge = pad + inset in), so labels and tiles line up with the rows'
+ * text. Corners nest: an inner radius plus its distance from the popup's edge is the popup's
+ * radius. Rows give radius = row / 2 + pad; tiles, on the content edge, get what is left.
+ * A section of tiles ends --menu-inset below them, which leaves the same --menu-edge under the
+ * last tiles as beside them; separators bleed to the popup's edge with --menu-pad either side.
+ */
+:root {
+  --menu-row: 2rem;
+  --menu-pad: 6px;
+  --menu-inset: 0.75rem;
+  --menu-gap: 0.5rem;
+  --menu-edge: calc(var(--menu-pad) + var(--menu-inset));
+  --menu-radius: calc(var(--menu-row) / 2 + var(--menu-pad));
+  --menu-tile-radius: calc(var(--menu-radius) - var(--menu-edge));
+}
+.bg-popover {
+  border-radius: var(--menu-radius);
+}
+:is([data-slot='dropdown-menu-content'], [data-slot='dropdown-menu-sub-content']) {
+  padding: var(--menu-pad);
+}
+:is([data-slot='dropdown-menu-item'], [data-slot='dropdown-menu-sub-trigger']) {
+  padding-inline: var(--menu-inset);
+}
+[data-slot='dropdown-menu-radio-item'] {
+  padding-inline: var(--menu-inset) 2.25rem;
+}
+[data-slot='dropdown-menu-radio-item-indicator'] {
+  right: var(--menu-inset);
+}
+[data-slot='dropdown-menu-label'] {
+  padding-inline: var(--menu-inset);
+}
+[data-slot='dropdown-menu-separator'] {
+  margin: var(--menu-pad) calc(-1 * var(--menu-pad));
+}
+.bg-popover
+  :is([role='menuitem'], [role='menuitemradio'], [role='menuitemcheckbox'], [role='option']):not(.backdrop-thumb) {
+  min-height: var(--menu-row);
+  border-radius: 999px;
+}
+/* The backdrop picker: a label, then its tiles on the content edge, under the label's text. */
+/* The first tile is the plain backdrop: a swatch of that mode's colour, named in that mode's ink. */
+.backdrop-plain[data-mode='light'] {
+  background-image: var(--plain-light);
+  color: #52525b;
+}
+.backdrop-plain[data-mode='dark'] {
+  background-image: var(--plain-dark);
+  color: #a1a1aa;
+}
+.backdrop-label {
+  padding-bottom: var(--menu-gap);
+}
+.backdrop-grid {
+  gap: var(--menu-gap);
+  padding: 0 var(--menu-inset) var(--menu-inset);
+}
+.backdrop-thumb {
+  border-radius: var(--menu-tile-radius);
+}
+/*
+ * A select's list opens with the chosen row exactly over the trigger, so each row is the trigger's
+ * box: its width (the popup is wider by its padding), its text inset, and the check where the
+ * chevron was. The list lines the row's text up with the trigger's, which puts the row on it.
+ */
+[data-slot='select-content'] {
+  width: calc(var(--anchor-width) + 2 * var(--menu-pad));
+}
+[data-slot='select-content'] [data-slot='select-group'] {
+  padding: var(--menu-pad);
+}
+/* (The trigger's 1px transparent border counts too: text and check sit 1px further in.) */
+[data-slot='select-item'] {
+  padding-inline: calc(var(--menu-inset) + 1px) 2.25rem;
+}
+[data-slot='select-item'] > span:last-child {
+  right: calc(0.625rem + 1px);
+}
+
+:is(.bg-popover, [data-slot='dialog-content'], [data-sonner-toast]):not([data-slot='sheet-content']) {
+  backdrop-filter: var(--frost-filter);
+}
+[data-slot='dialog-content'] {
+  border: 0;
+  background-color: var(--glass-frost);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-edge),
+    var(--glass-shadow);
+}
+[data-slot='dialog-overlay'] {
+  background-color: rgb(8 16 44 / 0.42);
+}
+/* Toasts drop in below the title row's controls, not on top of them. */
+[data-sonner-toaster][data-y-position='top'] {
+  --offset-top: calc(var(--bar-height) + var(--shell-gap) * 2) !important;
+  --mobile-offset-top: calc(var(--bar-height) + 0.25rem) !important;
+}
+/* The card viewer's stage inside the inspector dialog. */
+[data-slot='dialog-content'] .studio-canvas {
+  background-color: var(--muted);
+}
+
+/* ──────────────────────────────── Shapes ───────────────────────────────── */
+/*
+ * One rule for the whole style. Controls (anything pressed or typed into: buttons, steppers,
+ * segmented switches, chips, fields, pickers) are capsules, like the title bar's. Containers
+ * (panels, cards, plates, menus, dialogs) are rounded rectangles.
+ */
+:is(.group\/button, [data-slot='input'], [data-slot='select-trigger'], .tile-stepper, kbd) {
+  border-radius: 999px;
+}
+/* A capsule field needs a little more room at its ends. */
+[data-slot='select-trigger'] {
+  padding-inline: 0.75rem 0.625rem;
+}
+[data-slot='input']:not([class*='pl-']) {
+  padding-left: 0.75rem;
+}
+
+/* ──────────────────────────────── Edges ────────────────────────────────── */
+/*
+ * Nothing in this style is outlined. A 1px line around glass reads as a grey wire on a dark
+ * painting and as a scratch on a bright one, so shapes are told apart by fill and shadow alone:
+ * glass by its tint, a control inside a panel by a faint fill of its own (--control), a card by
+ * a lighter one (--card). What stays: the focus ring, the selection ring on a chosen card, error
+ * outlines, dashed drop targets and the hairlines that divide sections of a panel.
+ */
+:is(.bg-card, .group\/button, [data-slot='input'], [data-slot='select-trigger'], kbd):not(
+  :focus-visible,
+  [aria-invalid='true'],
+  .border-dashed,
+  [class*=' border-destructive']
+) {
+  border-color: transparent;
+}
+/*
+ * With no outline to hide, every control's fill runs to its very edge. (The stock button keeps its
+ * fill inside a 1px transparent border, which left filled buttons 2px smaller than glass ones.)
+ */
+:is(.group\/button, [data-slot='input'], [data-slot='select-trigger']) {
+  background-clip: border-box;
+}
+/* Outlined buttons and fields become filled ones. */
+:is(.group\/button.border-border, [data-slot='input'], [data-slot='select-trigger']):not(.app-canvas *) {
+  background-color: var(--control);
+}
+.group\/button.border-border:not(.app-canvas *):hover {
+  background-color: color-mix(in srgb, var(--control), var(--foreground) 7%);
+}
+/* Chosen tabs and segments show by their fill, not by a ring around it. */
+:is(.titlebar-pill, .titlebar-views > button, .canvas-pill > button):not(:focus-visible) {
+  --tw-ring-color: transparent;
+}
+/*
+ * The bars over a panel's scrolled content (see floatingBars.ts) have no rule under them either:
+ * their tint and blur fade out towards the content.
+ */
+.floating-bar {
+  border-color: transparent;
+  background: none;
+  backdrop-filter: none;
+}
+.floating-bar::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -0.75rem;
+  z-index: -1;
+  background: linear-gradient(to bottom, rgb(var(--glass-tint) / 0.55) 45%, rgb(var(--glass-tint) / 0));
+  backdrop-filter: blur(16px);
+  mask-image: linear-gradient(to bottom, #000 60%, transparent);
+  pointer-events: none;
+}
+
+/* ───────────────────────────── Small surfaces ──────────────────────────── */
+
+/*
+ * The tools under the card list's title (search, add, filter, sort) sit at the foot of the top bar,
+ * where its tint has faded out, right over the scrolled card art. Each is a glass chip of its own,
+ * so it reads over any card.
+ */
+.app-panel .card-tools {
+  --control: var(--glass-chip);
+}
+.app-panel .card-tools :is(.group\/button, [data-slot='input']) {
+  box-shadow: var(--chip-shadow);
+  backdrop-filter: var(--chip-filter);
+}
+/* A filter that hides cards is tinted, so a short list never looks like a full one. */
+.app-panel .card-tools .group\/button[data-filtering] {
+  background-color: color-mix(in srgb, var(--primary) 38%, var(--glass-chip));
+}
+.app-panel .card-tools .group\/button[data-filtering]:is(:hover, [aria-expanded='true']) {
+  background-color: color-mix(in srgb, var(--primary) 52%, var(--glass-chip));
+}
+
+/* The missing-back notice floats over the foot of the card list: a glass chip, like the tools at its head. */
+.library-notice {
+  border-color: transparent;
+  border-radius: 999px;
+  background-color: var(--glass-chip);
+  box-shadow: var(--chip-shadow);
+  backdrop-filter: var(--chip-filter);
+}
+
+/* The quantity stepper sits on card art, so it needs to be solid. */
+.tile-stepper {
+  background-color: rgb(var(--glass-tint) / 0.94);
+}
+
+/* The gap between a card and its selection ring shows the glass instead of a flat colour. */
+.ring-offset-sidebar {
+  --tw-ring-offset-color: transparent;
+}
+
+[data-slot='scroll-area-thumb'] {
+  background-color: color-mix(in srgb, var(--foreground) 26%, transparent);
+}
+/* Over the bare painting the thumb needs to show on light and dark patches alike. */
+.app-canvas [data-slot='scroll-area-thumb'] {
+  background-color: color-mix(in srgb, var(--foreground) 55%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--background) 60%, transparent);
+}
+
+/* ──────────────────────── Per-painting glass tuning ────────────────────── */
+/*
+ * Each painting is calmed just enough for AA text on the frosted glass, wherever a panel or a
+ * bar may sit on it: more tint, blur or dimming for the busy and the high-contrast ones. Light
+ * mode guards against the darkest patch of the painting, dark mode against the brightest.
+ * (The tokens at the top are the safe, heaviest values, for a browser that cannot tell us the
+ * transparency preference.)
+ */
+@media (prefers-reduced-transparency: no-preference) {
+  /* Light mode. */
+  :root {
+    --frost-alpha: 0.7;
+    --frost-filter: blur(30px) saturate(1.5);
+  }
+  /* The dark cliff in the foreground needs a little more. */
+  :root[data-backdrop='valley'] {
+    --frost-alpha: 0.73;
+  }
+  /* Close-up characters edge to edge: the heaviest frost of the set. */
+  :root[data-backdrop='starters'] {
+    --frost-alpha: 0.76;
+    --frost-filter: blur(40px) saturate(1.4);
+  }
+
+  /* Dark mode: calmer than the neon defaults on the quieter night scenes. */
+  :root.dark:is([data-backdrop='dusk'], [data-backdrop='forest']) {
+    --frost-alpha: 0.76;
+    --frost-filter: blur(30px) saturate(1.4);
+  }
+}
+
+/* ───────────────────────── Reduced transparency ────────────────────────── */
+
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  :root.dark {
+    --frost-alpha: 0.96;
+    --frost-filter: none;
+    --chip-filter: none;
+  }
+  :root {
+    --glass-chip: #ffffff;
+    --card: rgb(255 255 255 / 0.7);
+  }
+  :root.dark {
+    --glass-chip: rgb(var(--glass-tint));
+  }
+  /* The canvas gets a plain veil too, so nothing sits on the bare painting. */
+  .app-canvas {
+    background-color: rgb(var(--glass-tint) / 0.9);
+  }
+}

@@ -1,0 +1,412 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '@fontsource-variable/geist';
+/* The colour tokens and the look of every surface (unlayered, so it wins over the utilities). */
+@import './features/theme/sky.css';
+
+/* Card images and the print history live here; they are data, not source to scan for class names. */
+@source not '../Cards';
+
+@custom-variant dark (&:is(.dark *));
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Geist Variable', system-ui, sans-serif;
+  --color-sidebar: var(--sidebar);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
+  --radius-4xl: 24px;
+}
+
+/* Electron: the title bar's row drags the window; its controls stay clickable. */
+.desktop .app-titlebar {
+  -webkit-app-region: drag;
+  user-select: none;
+}
+.desktop .app-titlebar button,
+.desktop .app-titlebar [role='button'] {
+  -webkit-app-region: no-drag;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    letter-spacing: -0.01em;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+  /*
+   * Containers that take focus only so keys reach them (scroll areas, tab panels, dialogs) or that
+   * code focuses (tabindex -1) are not controls: no focus outline around them.
+   */
+  [data-slot='scroll-area-viewport'],
+  [role='tabpanel'],
+  [role='dialog'],
+  [tabindex='-1'] {
+    outline: none;
+  }
+}
+
+/*
+ * Three-pane layout with resizable side panels. --left-w / --right-w are the saved widths.
+ * While a divider is dragged, --left-drag / --right-drag (set on <html>) win, so a React
+ * re-render cannot snap the pane back to the stored width. The clamps keep each panel usable
+ * and leave the canvas at least 380px, whatever the window size. --shell-gap is one of the gaps
+ * the panels float with (none on narrow windows): one at each edge of the window, and one
+ * beside each docked panel, which that panel's column carries.
+ *
+ * The working-out is registered and does not inherit. It is repeated on the few elements that use
+ * it, so a panel coming or going restyles those and not the whole window.
+ */
+@property --left-gap {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --right-gap {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --left-reserve {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --right-reserve {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --left-eff {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --right-eff {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --left-col {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --right-col {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+/* The grid, the two panel slots, the dividers, and the view switch that sits over the canvas. */
+:is(.panel-layout, .panel-dock, .panel-layout > [role='separator'], .titlebar-center) {
+  --left-gap: var(--shell-gap, 0px);
+  --right-gap: var(--shell-gap, 0px);
+  /* What each side leaves free for the other; a side that is tucked away or floating reserves nothing. */
+  --left-reserve: 300px;
+  --right-eff: clamp(
+    280px,
+    var(--right-drag, var(--right-w)),
+    min(
+      40vw,
+      calc(100vw - var(--shell-gap, 0px) * 2 - var(--left-gap) - var(--right-gap) - var(--left-reserve) - 380px)
+    )
+  );
+  --right-reserve: var(--right-eff);
+  --left-eff: clamp(
+    300px,
+    var(--left-drag, var(--left-w)),
+    calc(100vw - var(--shell-gap, 0px) * 2 - var(--left-gap) - var(--right-gap) - var(--right-reserve) - 380px)
+  );
+  --left-col: calc(var(--left-eff) + var(--left-gap));
+  --right-col: calc(var(--right-eff) + var(--right-gap));
+}
+/*
+ * A side without a docked panel has a column of no width. So does a side whose panel is sliding in
+ * (<html data-panel-hold>, see panelLayout.ts): the canvas keeps its room until the slide is over.
+ */
+.app-shell:has(> .panel-layout[data-left='closed'])
+  :is(.panel-layout, .panel-dock, .panel-layout > [role='separator'], .titlebar-center),
+:root[data-panel-hold~='left'] :is(.panel-layout, .panel-dock, .panel-layout > [role='separator'], .titlebar-center) {
+  --left-gap: 0px;
+  --left-reserve: 0px;
+  --left-col: 0px;
+}
+.app-shell:has(> .panel-layout[data-right='closed'])
+  :is(.panel-layout, .panel-dock, .panel-layout > [role='separator'], .titlebar-center),
+:root[data-panel-hold~='right'] :is(.panel-layout, .panel-dock, .panel-layout > [role='separator'], .titlebar-center) {
+  --right-gap: 0px;
+  --right-reserve: 0px;
+  --right-col: 0px;
+}
+.panel-layout {
+  grid-template-columns: var(--left-col) minmax(0, 1fr) var(--right-col);
+}
+
+/*
+ * A docked panel's slot. The panel inside keeps its full width whatever the column's, held against
+ * the canvas side: with a column of no width it lies just outside the window, and it is never laid
+ * out at an in-between width. (A panel that floats is not in here at all.)
+ */
+.panel-dock {
+  /* Above the canvas, whose contents pass underneath while a panel slides. */
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+/*
+ * A layer of its own at all times. Sliding it then moves a picture that already exists, and a
+ * tucked-away panel is kept drawn just outside the window, ready to come back.
+ */
+.panel-dock .app-panel {
+  will-change: translate;
+}
+.panel-dock-left {
+  grid-template-columns: calc(var(--left-eff) + var(--shell-gap, 0px));
+  justify-content: end;
+}
+.panel-dock-left .app-panel {
+  margin-right: var(--shell-gap, 0px);
+}
+.panel-dock-right {
+  grid-template-columns: calc(var(--right-eff) + var(--shell-gap, 0px));
+  justify-content: start;
+}
+.panel-dock-right .app-panel {
+  margin-left: var(--shell-gap, 0px);
+}
+/*
+ * A tucked-away panel is not hidden, only out of the window and `inert` (App.tsx), which takes it
+ * out of the tab order and the accessibility tree. It stays painted, so bringing it back has
+ * nothing to draw first.
+ */
+/*
+ * It lies a little further out than its own edge, so its shadow is out of the window too. A panel
+ * about to slide in (<html data-panel-hold>) starts from the same place.
+ */
+.panel-layout[data-left='closed'] .panel-dock-left,
+:root[data-panel-hold~='left'] .panel-dock-left {
+  grid-template-columns: calc(var(--left-eff) + var(--shell-gap, 0px) + 3rem);
+}
+.panel-layout[data-left='closed'] .panel-dock-left .app-panel,
+:root[data-panel-hold~='left'] .panel-dock-left .app-panel {
+  margin-right: calc(var(--shell-gap, 0px) + 3rem);
+}
+.panel-layout[data-right='closed'] .panel-dock-right,
+:root[data-panel-hold~='right'] .panel-dock-right {
+  grid-template-columns: calc(var(--right-eff) + var(--shell-gap, 0px) + 3rem);
+}
+.panel-layout[data-right='closed'] .panel-dock-right .app-panel,
+:root[data-panel-hold~='right'] .panel-dock-right .app-panel {
+  margin-left: calc(var(--shell-gap, 0px) + 3rem);
+}
+/* A panel on its way out must not widen the page. */
+.app-shell {
+  overflow-x: clip;
+}
+
+/*
+ * Motion. One curve for everything that moves in the app (the tab indicators use it too): quick
+ * off the mark, then settling.
+ */
+:root {
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+/*
+ * Tucking a side panel away and bringing it back is in panelLayout.ts: the layout changes in one
+ * step and everything on screen slides to its new place with transforms, so no frame of it needs
+ * layout or paint.
+ */
+
+/*
+ * Presence: how small things arrive and leave (see presence.ts, which keeps a removed element in
+ * place, marked `data-leaving`, for as long as its leave animation runs).
+ *   pop-x  in a row: opens a space for itself and fades into it. --pop-gap is the row's gap, which
+ *          has to open and close with it (0.25rem unless the row says otherwise).
+ *   pop-y  in a column: the same, downwards.
+ *   pop    floating over something: fades up into place.
+ * These are animations, not transitions, so an element's own hover and state transitions are left
+ * alone, and the clipping lasts only as long as the movement.
+ */
+:root {
+  --pop-in: 220ms;
+  --pop-out: 180ms;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.pop, .pop-x, .pop-y) {
+    /* Lets width and height run between 0 and `auto`. */
+    interpolate-size: allow-keywords;
+  }
+  :root[data-presence] .pop {
+    animation: pop-in var(--pop-in) var(--ease-out) backwards;
+  }
+  :root[data-presence] .pop-x {
+    animation: pop-x-in var(--pop-in) var(--ease-out) backwards;
+  }
+  :root[data-presence] .pop-y {
+    animation: pop-y-in var(--pop-in) var(--ease-out) backwards;
+  }
+  :root .pop[data-leaving] {
+    animation: pop-out var(--pop-out) var(--ease-out) forwards;
+  }
+  :root .pop-x[data-leaving] {
+    animation: pop-x-out var(--pop-out) var(--ease-out) forwards;
+  }
+  :root .pop-y[data-leaving] {
+    animation: pop-y-out var(--pop-out) var(--ease-out) forwards;
+  }
+}
+/* Whatever is leaving is already gone as far as the pointer is concerned. */
+[data-leaving] {
+  pointer-events: none;
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+    translate: 0 0.375rem;
+  }
+}
+@keyframes pop-out {
+  to {
+    opacity: 0;
+    scale: 0.96;
+    translate: 0 0.375rem;
+  }
+}
+/*
+ * The clip is at the moving edges only, with room across them for a focus ring or a shadow, and it
+ * lasts exactly as long as the animation. --pop-text-overflow (below) is set for as long too.
+ */
+@keyframes pop-x-in {
+  from {
+    width: 0;
+    min-width: 0;
+    margin-inline-start: calc(-1 * var(--pop-gap, 0.25rem));
+    padding-inline: 0;
+    border-inline-width: 0;
+    opacity: 0;
+    clip-path: inset(-1.5rem 0);
+    --pop-text-overflow: clip;
+  }
+  to {
+    clip-path: inset(-1.5rem 0);
+    --pop-text-overflow: clip;
+  }
+}
+@keyframes pop-x-out {
+  from {
+    clip-path: inset(-1.5rem 0);
+    --pop-text-overflow: clip;
+  }
+  to {
+    width: 0;
+    min-width: 0;
+    margin-inline-start: calc(-1 * var(--pop-gap, 0.25rem));
+    padding-inline: 0;
+    border-inline-width: 0;
+    opacity: 0;
+    clip-path: inset(-1.5rem 0);
+    --pop-text-overflow: clip;
+  }
+}
+@keyframes pop-y-in {
+  from {
+    height: 0;
+    min-height: 0;
+    margin-block-start: calc(-1 * var(--pop-gap, 0.25rem));
+    padding-block: 0;
+    border-block-width: 0;
+    opacity: 0;
+    clip-path: inset(0 -1.5rem);
+  }
+  to {
+    clip-path: inset(0 -1.5rem);
+  }
+}
+@keyframes pop-y-out {
+  from {
+    clip-path: inset(0 -1.5rem);
+  }
+  to {
+    height: 0;
+    min-height: 0;
+    margin-block-start: calc(-1 * var(--pop-gap, 0.25rem));
+    padding-block: 0;
+    border-block-width: 0;
+    opacity: 0;
+    clip-path: inset(0 -1.5rem);
+  }
+}
+/* Text that would shorten to "…" is simply cut while its box opens or closes: no dots flashing by. */
+.pop-x .truncate {
+  text-overflow: var(--pop-text-overflow, ellipsis);
+}
+
+/* While a panel divider is dragged: resize cursor everywhere, no text selection. */
+.panel-resizing,
+.panel-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+@keyframes mascot-pet-float {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 4px) scale(0.5);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -4px) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -22px) scale(0.85);
+  }
+}
+
+.mascot-pet-spark {
+  animation: mascot-pet-float 860ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

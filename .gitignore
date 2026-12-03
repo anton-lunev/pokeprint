@@ -1,0 +1,12 @@
+node_modules
+dist
+dist-electron
+release
+.DS_Store
+*.local
+*.tsbuildinfo
+
+# Your own cards, print history and added backdrops stay on your machine.
+Cards/
+# Scratch output from local experiments.
+output/
